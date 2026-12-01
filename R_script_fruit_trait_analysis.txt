@@ -1,5 +1,5 @@
 # ============================================================
-# 2023 FRUIT QUALITY ANALYSIS
+# 2023 FRUIT TRAIT ANALYSIS
 # Automatic selection of parametric or non-parametric tests
 # ============================================================
 
