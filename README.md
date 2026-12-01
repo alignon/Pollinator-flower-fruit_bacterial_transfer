@@ -29,8 +29,8 @@ R script: R_script_floral_voc_analysis.txt
 - Fruit Trait Analysis
 
 Data:
-Fruit diameter and weight (filename: 2023_fruit_weight_diameter_data.csv)
-pH, Brix and sugar (filename: 2023_pH_brix_sugar_data.csv)
+Fruit diameter and weight (filename: 2023_fruit_weight_diameter_data.csv),
+pH, Brix and sugar (filename: 2023_pH_brix_sugar_data.csv),
 TPC (filename: 2023_tpc_data.csv)
 
 R Script: R_script_fruit_trait_analysis.txt
