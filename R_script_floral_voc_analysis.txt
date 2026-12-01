@@ -1,0 +1,163 @@
+# ============================================================
+# 2023 FLORAL VOC ANALYSIS
+# 
+# ============================================================
+
+# ------------------------------------------------------------
+# 1. Load required packages
+# ------------------------------------------------------------
+
+library(Hotelling)
+library(vegan)
+library(RVAideMemoire)
+library(mdatools)
+
+
+# ------------------------------------------------------------
+# 2. Set working directory
+# ------------------------------------------------------------
+
+setwd("set/to/directory/with/csv/files") ## <-- EDIT to own directory
+
+
+# ------------------------------------------------------------
+# 3. Treatment colours
+# ------------------------------------------------------------
+
+treatment_colour <- c(
+  "Bumble_bee"       = "#66C2A5",
+  "No_pollination"   = "#A6D854",
+  "Open_pollination" = "#FFD92F",
+  "Native_bee"       = "#E5C494"
+)
+
+
+# ------------------------------------------------------------
+# 4. Load 2023 datasets
+# ------------------------------------------------------------
+
+# Load VOC chemical class data
+molecule.2023 <- read.csv("Chemical_class.2023.csv")
+
+molecule.2023 <- as.data.frame(
+  unclass(molecule.2023),
+  stringsAsFactors = TRUE
+)
+
+# Load VOC peak area data
+VOC <- read.csv("2023volatilePFR.csv")
+
+VOC <- as.data.frame(
+  unclass(VOC),
+  stringsAsFactors = TRUE
+)
+
+# Check dataset structure
+str(VOC)
+
+
+# ------------------------------------------------------------
+# 5. Data cleaning, normalisation and transformation
+# ------------------------------------------------------------
+
+# Normalise using the internal standard
+VOC.internal <- prep.norm(
+  VOC,
+  "is",
+  col.ind = match("Internalstandard", colnames(VOC))
+)
+
+# Check the minimum non-zero value in the VOC data
+min(VOC.internal[, 5:40][VOC[, 5:40] != 0])
+
+# Apply centred log-ratio (CLR) transformation
+# Add 0.001 to accommodate zero values
+VOC.Chemistry <- clr(VOC.internal[, 6:40] + 0.001)
+
+# Scale transformed VOC data
+VOC.Chemistry.scaled <- scale(VOC.Chemistry)
+
+
+# ------------------------------------------------------------
+# 6. Redundancy analysis (RDA)
+# ------------------------------------------------------------
+
+# Fit RDA model using Treatment as the explanatory variable
+RDA.VOC <- rda(
+  VOC.Chemistry.scaled ~ Treatment,
+  data = VOC
+)
+
+# Summarise constrained and unconstrained variation
+MVA.synt(RDA.VOC)
+# Previously reported: constrained = 19.98%; unconstrained = 80.02%
+# Constrained component 1 = 62.23%; component 2 = 26.01%
+
+# Test overall model significance
+anova(RDA.VOC)
+
+# Test significance of model terms
+anova(
+  RDA.VOC,
+  by = "terms",
+  permutations = 999
+)
+
+# Additional RDA analysis
+MVA.anova(RDA.VOC)
+
+# Pairwise comparisons among treatments
+pairwise.factorfit(RDA.VOC, VOC$Treatment)
+
+
+# ------------------------------------------------------------
+# 7. RDA treatment plot
+# ------------------------------------------------------------
+
+svg("2023.rdaplot.svg", width = 10, height = 6)
+
+MVA.plot(
+  RDA.VOC,
+  xlab = "Constr. comp. 1 (62.3%)",
+  ylab = "Constr. comp. 2 (26.0%)",
+  fac = VOC$Treatment,
+  col = c("#66C2A5", "#E5C494", "#A6D854", "#FFD92F"),
+  legend = TRUE,
+  legend.cex = 1.5
+)
+
+dev.off()
+
+
+# ------------------------------------------------------------
+# 8. RDA biplot by VOC chemical class
+# ------------------------------------------------------------
+
+svg("2023.rdabiplot.svg", width = 10, height = 7)
+
+MVA.plot(
+  RDA.VOC,
+  "biplot",
+  cor.args = list(
+    fac = molecule.2023$Chemical.Class,
+    col = c(
+      "#7FC97F",
+      "#BEAED4",
+      "#FDC086",
+      "#FFFF99",
+      "#386CB0",
+      "#F0027F",
+      "#BF5B17"
+    ),
+    ident = TRUE,
+    lwd = 2,
+    legend = TRUE,
+    legend.title = "VOC Chemical Class",
+    legend.pos = c("bottomleft")
+  ),
+  ratio = 0.8,
+  weights = 1,
+  f.col = c("#4D4D4D")
+)
+
+dev.off()

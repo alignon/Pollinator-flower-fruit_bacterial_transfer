@@ -1,0 +1,21 @@
+﻿Sample,Plant,Treatment,pH,Brix,D-Glucose,D-Fructose
+2023FruitQuality01,P67,Bumble bee,3.21,9.8,4.58,4.44
+2023FruitQuality02,P5,Bumble bee,3.55,11.2,4.54,4.44
+2023FruitQuality03,P42,Bumble bee,3.69,9.8,4.47,5.02
+2023FruitQuality04,P12,Bumble bee,4.6,8.8,3.59,4.57
+2023FruitQuality05,P8,Open pollination,3.76,12.8,4.84,4.79
+2023FruitQuality06,P13,Open pollination,3.98,11.8,6.03,6.13
+2023FruitQuality07,P10,Open pollination,4.72,11.6,2.92,3.75
+2023FruitQuality08,P26,Native bee,4.03,14.2,5.92,5.82
+2023FruitQuality09,P22,Native bee,NA,7,3.21,3.24
+2023FruitQuality10,P56,No pollination,NA,11.2,4.87,5.04
+2023FruitQuality11,P18,No pollination,4.68,12,4.82,5.11
+2023FruitQuality12,P71,No pollination,4.55,11.4,NA,NA
+2023FruitQuality13,LU01,Open pollination,4.09,10.8,5.39,5.62
+2023FruitQuality14,LU02,Open pollination,4.29,14,4.78,5.54
+2023FruitQuality15,LU03,Open pollination,4.67,10,4.35,4.59
+2023FruitQuality16,LU04,Open pollination,3.11,11.2,NA,NA
+2023FruitQuality17,LU05,Open pollination,3.85,12.4,4.57,4.8
+2023FruitQuality18,LU06,Open pollination,3.34,11.6,NA,NA
+2023FruitQuality19,LU07,Open pollination,NA,6,NA,NA
+2023FruitQuality20,LU08,Open pollination,NA,12.2,NA,NA
