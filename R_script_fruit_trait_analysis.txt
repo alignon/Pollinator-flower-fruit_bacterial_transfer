@@ -37,9 +37,9 @@ treatment_colour <- c(
 # 3. Load 2023 datasets
 # ------------------------------------------------------------
 
-weight.diameter <- read.csv("Fruit_weight_diameter_2023.csv")
-pH.sugar <- read.csv("2023_pH_sugar.csv")
-tpc <- read.csv("2023_TPC.csv")
+weight.diameter <- read.csv("2023_fruit_weight_diameter_data.csv")
+pH.sugar <- read.csv("2023_pH_brix_sugar_data.csv")
+tpc <- read.csv("2023_tpc_data.csv")
 
 # Make treatment names consistent across all datasets
 weight.diameter$Treatment <- gsub(
