@@ -12,8 +12,6 @@
 
 Processed data and script used for bacterial community, floral volatile organic compounds (VOCs) and fruit trait analysis available in this repository.
 
-Data:
-
 - Bacterial Community Analysis
 
 Sample metadata (filename: .csv)
@@ -22,14 +20,18 @@ Taxonomic assignment table (filename: .csv and .csv)
 
 NOTE: Samples were sequenced across different Illumina sequencing runs and were therefore analysed separately. For this reason, the ASV and taxonomy tables are separated by sample type.
 
-R Script:
-R_script_.txt
+R Script: R_script_.txt
 
 - Floral VOC Analysis
 
-R script:
+R script: R_script_floral_voc_analysis.txt
 
 - Fruit Trait Analysis
+
+Data:
+Fruit diameter and weight (filename: 2023_fruit_weight_diameter_data.csv)
+pH, Brix and sugar (filename: 2023_pH_brix_sugar_data.csv)
+TPC (filename: 2023_tpc_data.csv)
 
 R Script: R_script_fruit_trait_analysis.txt
 
