@@ -1,0 +1,502 @@
+# ============================================================
+# 2023 FRUIT QUALITY ANALYSIS
+# Automatic selection of parametric or non-parametric tests
+# ============================================================
+
+library(datasets)
+library(ggplot2)
+library(multcompView)
+library(dplyr)
+library(RColorBrewer)
+library(purrr)
+library(car)                
+library(svglite)
+library(FSA)                
+library(rstatix)
+
+# ------------------------------------------------------------
+# 1. Set working directory
+# ------------------------------------------------------------
+
+setwd("set/to/directory/with/csv/files") ## <-- EDIT to own directory
+
+
+# ------------------------------------------------------------
+# 2. Treatment colours
+# ------------------------------------------------------------
+
+treatment_colour <- c(
+  "Bumble bee"       = "#66C2A5",
+  "No pollination"   = "#A6D854",
+  "Open pollination" = "#FFD92F",
+  "Native bee"       = "#E5C494"
+)
+
+
+# ------------------------------------------------------------
+# 3. Load 2023 datasets
+# ------------------------------------------------------------
+
+weight.diameter <- read.csv("Fruit_weight_diameter_2023.csv")
+pH.sugar <- read.csv("2023_pH_sugar.csv")
+tpc <- read.csv("2023_TPC.csv")
+
+# Make treatment names consistent across all datasets
+weight.diameter$Treatment <- gsub(
+  "_", " ", weight.diameter$Treatment
+)
+
+pH.sugar$Treatment <- gsub(
+  "_", " ", pH.sugar$Treatment
+)
+
+tpc$Treatment <- gsub(
+  "_", " ", tpc$Treatment
+)
+
+# Set consistent treatment factor levels
+for (nm in c("weight.diameter", "pH.sugar", "tpc")) {
+  dat <- get(nm)
+  dat$Treatment <- factor(
+    dat$Treatment,
+    levels = names(treatment_colour)
+  )
+  assign(nm, dat)
+}
+
+
+# ------------------------------------------------------------
+# 4. Calculate average weight and diameter
+# ------------------------------------------------------------
+
+weight.diameter$Weight.ave <- rowMeans(
+  weight.diameter[, 8:19],
+  na.rm = TRUE
+)
+
+weight.diameter$Diameter.ave <- rowMeans(
+  weight.diameter[, 20:31],
+  na.rm = TRUE
+)
+
+# rowMeans returns NaN if every measurement is missing
+weight.diameter$Weight.ave[
+  !is.finite(weight.diameter$Weight.ave)
+] <- NA_real_
+
+weight.diameter$Diameter.ave[
+  !is.finite(weight.diameter$Diameter.ave)
+] <- NA_real_
+
+
+# ------------------------------------------------------------
+# 5. Function for statistical analysis and plotting
+# ------------------------------------------------------------
+
+analyse_trait <- function(data, response, y_label, panel, filename) {
+
+  # Remove missing and non-finite measurements
+  dat <- data %>%
+    filter(
+      !is.na(Treatment),
+      is.finite(.data[[response]])
+    ) %>%
+    droplevels()
+
+  # Remove unused treatment levels
+  dat$Treatment <- droplevels(dat$Treatment)
+
+  # Check that there are at least two treatments
+  if (n_distinct(dat$Treatment) < 2) {
+    stop(paste("Fewer than two treatments for", response))
+  }
+
+  # Check that each treatment has observations
+  sample_sizes <- table(dat$Treatment)
+  print(sample_sizes)
+
+  if (any(sample_sizes < 2)) {
+    warning(
+      paste(
+        "At least one treatment has fewer than two observations for",
+        response
+      )
+    )
+  }
+
+  cat("\n====================================\n")
+  cat("Trait:", response, "\n")
+  cat("Panel:", panel, "\n")
+  cat("====================================\n")
+
+
+  # ----------------------------------------------------------
+  # Check ANOVA assumptions
+  # ----------------------------------------------------------
+
+  formula_trait <- reformulate("Treatment", response)
+  
+  model_check <- aov(formula_trait, data = dat)
+  
+  # 1. Check normality of ANOVA residuals
+  residuals_model <- residuals(model_check)
+  
+  shapiro_p <- if (
+    length(residuals_model) >= 3 &&
+    length(residuals_model) <= 5000 &&
+    length(unique(residuals_model)) > 1
+  ) {
+    shapiro.test(residuals_model)$p.value
+  } else {
+    NA_real_
+  }
+  
+  cat("Shapiro-Wilk residual p-value:", shapiro_p, "\n")
+  
+  # Q-Q plot of ANOVA residuals
+  qq_plot <- ggplot(
+    data.frame(residuals = residuals_model),
+    aes(sample = residuals)
+  ) +
+    stat_qq() +
+    stat_qq_line(color = "red") +
+    theme_bw() +
+    labs(
+      title = paste("Q-Q plot:", response),
+      x = "Theoretical quantiles",
+      y = "Sample quantiles"
+    )
+  
+  print(qq_plot)
+  
+  # 2. Check homogeneity of variance using Levene's test
+  levene_result <- car::leveneTest(
+    formula_trait,
+    data = dat,
+    center = median
+  )
+  
+  levene_p <- levene_result[["Pr(>F)"]][1]
+  
+  cat("Levene's test p-value:", levene_p, "\n")
+
+
+  # ----------------------------------------------------------
+  # Automatically select statistical method
+  # ----------------------------------------------------------
+
+  if (
+    !is.na(shapiro_p) &&
+    !is.na(levene_p) &&
+    shapiro_p > 0.05 &&
+    levene_p > 0.05
+  ) {
+
+    method <- "anova"
+
+  } else {
+
+    method <- "kruskal"
+
+  }
+
+  cat("Selected method:", method, "\n")
+
+
+  # ----------------------------------------------------------
+  # ANOVA + Tukey HSD
+  # ----------------------------------------------------------
+
+  if (method == "anova") {
+
+    model <- aov(formula_trait, data = dat)
+
+    cat("\n--- ANOVA ---\n")
+    print(summary(model))
+
+    # Tukey post-hoc comparisons
+    tukey <- TukeyHSD(model)
+
+    cat("\n--- Tukey HSD ---\n")
+    print(tukey)
+
+    # Compact letter display
+    cld <- multcompLetters4(model, tukey)
+
+    letters <- cld$Treatment$Letters
+
+
+  # ----------------------------------------------------------
+  # Kruskal-Wallis + Dunn's test
+  # ----------------------------------------------------------
+
+  } else {
+
+    kw <- rstatix::kruskal_test(
+      data = dat,
+      formula = formula_trait
+    )
+
+    cat("\n--- Kruskal-Wallis test ---\n")
+    print(kw)
+
+    # Dunn's test with Benjamini-Hochberg correction
+    dunn <- rstatix::dunn_test(
+      data = dat,
+      formula = formula_trait,
+      p.adjust.method = "BH"
+    )
+
+    cat("\n--- Dunn's test (BH-adjusted) ---\n")
+    print(dunn)
+
+    # Identify significant pairwise comparisons
+    pair_sig <- dunn %>%
+      mutate(
+        sig = !is.na(p.adj) & p.adj <= 0.05
+      )
+
+    # Create a matrix of pairwise significance
+    treatment_levels <- levels(dat$Treatment)
+
+    mat <- matrix(
+      FALSE,
+      nrow = length(treatment_levels),
+      ncol = length(treatment_levels),
+      dimnames = list(treatment_levels, treatment_levels)
+    )
+
+    for (i in seq_len(nrow(pair_sig))) {
+
+      if (pair_sig$sig[i]) {
+
+        g1 <- as.character(pair_sig$group1[i])
+        g2 <- as.character(pair_sig$group2[i])
+
+        mat[g1, g2] <- TRUE
+        mat[g2, g1] <- TRUE
+
+      }
+    }
+
+    # Compact letter display:
+    # TRUE means a significant difference
+    letters <- multcompView::multcompLetters(mat)$Letters
+
+  }
+
+
+  # ----------------------------------------------------------
+  # Prepare compact letter display
+  # ----------------------------------------------------------
+
+  cld_data <- tibble(
+    Treatment = names(letters),
+    CLD = unname(letters)
+  )
+
+  plot_data <- dat %>%
+    left_join(cld_data, by = "Treatment")
+
+
+  # ----------------------------------------------------------
+  # Position letters above boxplots
+  # ----------------------------------------------------------
+
+  trait_range <- diff(range(dat[[response]], na.rm = TRUE))
+  
+  if (!is.finite(trait_range) || trait_range == 0) {
+    trait_range <- 1
+  }
+
+  offset <- trait_range * 0.05
+
+  cld_pos <- plot_data %>%
+    group_by(Treatment, CLD) %>%
+    summarise(
+      y_pos = max(.data[[response]], na.rm = TRUE) + offset,
+      .groups = "drop"
+    )
+
+
+  # ----------------------------------------------------------
+  # Create boxplot
+  # ----------------------------------------------------------
+
+  p <- ggplot(
+    plot_data,
+    aes(x = Treatment, y = .data[[response]])
+  ) +
+    geom_boxplot(
+      aes(fill = Treatment),
+      color = "black",
+      linewidth = 0.8
+    ) +
+    geom_text(
+      data = cld_pos,
+      aes(
+        x = Treatment,
+        y = y_pos,
+        label = CLD
+      ),
+      inherit.aes = FALSE,
+      vjust = 0,
+      size = 4
+    ) +
+    scale_fill_manual(
+      values = treatment_colour,
+      drop = FALSE
+    ) +
+    labs(
+      title = panel,
+      x = "Treatment",
+      y = y_label
+    ) +
+    expand_limits(y = 0) +
+    theme_bw() +
+    theme(
+      axis.text.x = element_text(size = 14),
+      axis.text.y = element_text(size = 14),
+      axis.title.y = element_text(size = 16),
+      axis.title.x = element_text(size = 16),
+      legend.text = element_text(size = 13),
+      legend.title = element_text(size = 14),
+      plot.title = element_text(hjust = 0)
+    )
+
+  print(p)
+
+  # Save as a vector SVG
+  ggsave(
+    filename = filename,
+    plot = p,
+    device = svglite::svglite,
+    height = 6,
+    width = 12,
+    units = "in"
+  )
+
+  cat("\nSaved:", filename, "\n")
+
+  # Return plot and statistical results
+  return(
+    list(
+      plot = p,
+      plot_data = plot_data,
+      cld = cld_data,
+      method = method,
+      shapiro_p = shapiro_p,
+      levene_p = levene_p
+    )
+  )
+}
+
+
+# ------------------------------------------------------------
+# 6. Define all quality traits
+# ------------------------------------------------------------
+
+traits <- list(
+
+  A = list(
+    data = weight.diameter,
+    response = "Diameter.ave",
+    y_label = "Diameter (mm)",
+    filename = "2023_diameter.svg"
+  ),
+
+  B = list(
+    data = weight.diameter,
+    response = "Weight.ave",
+    y_label = "Weight (g)",
+    filename = "2023_weight.svg"
+  ),
+
+  C = list(
+    data = pH.sugar,
+    response = "Brix",
+    y_label = "Total Soluble Solids (° Brix)",
+    filename = "2023_Brix.svg"
+  ),
+
+  D = list(
+    data = pH.sugar,
+    response = "pH",
+    y_label = "pH",
+    filename = "2023_pH.svg"
+  ),
+
+  E = list(
+    data = pH.sugar,
+    response = "D.Glucose",
+    y_label = "D-Glucose (g per 100g of fresh weight)",
+    filename = "2023_glucose.svg"
+  ),
+
+  F = list(
+    data = pH.sugar,
+    response = "D.Fructose",
+    y_label = "D-Fructose (g per 100g of fresh weight)",
+    filename = "2023_Fructose.svg"
+  ),
+
+  G = list(
+    data = tpc,
+    response = "mg.100g.FW",
+    y_label = "Total Phenolic Content (mg GAE per 100g of fresh weight)",
+    filename = "2023_tpc.svg"
+  )
+
+)
+
+
+# ------------------------------------------------------------
+# 7. Run all seven traits
+# ------------------------------------------------------------
+
+results <- list()
+
+for (panel in names(traits)) {
+
+  trait <- traits[[panel]]
+
+  results[[panel]] <- analyse_trait(
+    data = trait$data,
+    response = trait$response,
+    y_label = trait$y_label,
+    panel = panel,
+    filename = trait$filename
+  )
+
+}
+
+
+# ------------------------------------------------------------
+# 8. Summary of selected methods
+# ------------------------------------------------------------
+
+method_summary <- tibble(
+  Panel = names(results),
+  Trait = vapply(
+    traits,
+    function(x) x$response,
+    character(1)
+  ),
+  Method = vapply(
+    results,
+    function(x) x$method,
+    character(1)
+  ),
+  Shapiro_p = vapply(
+    results,
+    function(x) x$shapiro_p,
+    numeric(1)
+  ),
+  Levene_p = vapply(
+    results,
+    function(x) x$levene_p,
+    numeric(1)
+  )
+)
+
+print(method_summary)
