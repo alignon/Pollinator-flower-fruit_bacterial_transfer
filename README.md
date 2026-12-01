@@ -15,6 +15,7 @@ Processed data and script used for bacterial community, floral volatile organic 
 Data:
 
 - Bacterial Community Analysis
+
 Sample metadata (filename: .csv)
 Amplicon Sequence Variant (ASV) table (filename: e.csv and .csv)
 Taxonomic assignment table (filename: .csv and .csv)
