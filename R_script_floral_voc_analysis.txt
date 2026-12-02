@@ -1,6 +1,6 @@
 # ============================================================
 # 2023 FLORAL VOC ANALYSIS
-# 
+# Redundancy Analysis
 # ============================================================
 
 # ------------------------------------------------------------
@@ -12,13 +12,11 @@ library(vegan)
 library(RVAideMemoire)
 library(mdatools)
 
-
 # ------------------------------------------------------------
 # 2. Set working directory
 # ------------------------------------------------------------
 
 setwd("set/to/directory/with/csv/files") ## <-- EDIT to own directory
-
 
 # ------------------------------------------------------------
 # 3. Treatment colours
@@ -30,7 +28,6 @@ treatment_colour <- c(
   "Open_pollination" = "#FFD92F",
   "Native_bee"       = "#E5C494"
 )
-
 
 # ------------------------------------------------------------
 # 4. Load 2023 datasets
@@ -55,28 +52,40 @@ VOC <- as.data.frame(
 # Check dataset structure
 str(VOC)
 
-
 # ------------------------------------------------------------
 # 5. Data cleaning, normalisation and transformation
 # ------------------------------------------------------------
 
+# Create a numerical matrix for VOC normalisation
+VOC.matrix <- VOC[, 4:ncol(VOC)]
+VOC.internal<- as.matrix(VOC.matrix)
+
 # Normalise using the internal standard
 VOC.internal <- prep.norm(
-  VOC,
-  "is",
-  col.ind = match("Internalstandard", colnames(VOC))
+  VOC.internal,
+  type = "is",
+  col.ind = match("Internalstandard", colnames(VOC.internal))
 )
 
 # Check the minimum non-zero value in the VOC data
-min(VOC.internal[, 5:40][VOC[, 5:40] != 0])
+min(VOC.internal[VOC.matrix != 0])
+# 0.0169387
+
+# Remove internal standard column 
+VOC.internal <- VOC.internal[
+  , colnames(VOC.internal) != "Internalstandard"
+]
 
 # Apply centred log-ratio (CLR) transformation
 # Add 0.001 to accommodate zero values
-VOC.Chemistry <- clr(VOC.internal[, 6:40] + 0.001)
+VOC.Chemistry <- clr(VOC.internal + 0.001)
 
 # Scale transformed VOC data
 VOC.Chemistry.scaled <- scale(VOC.Chemistry)
 
+# Reattach scale data with metadata
+VOC.normalised <-cbind(
+  VOC[, 1:3], VOC.Chemistry)
 
 # ------------------------------------------------------------
 # 6. Redundancy analysis (RDA)
@@ -85,7 +94,7 @@ VOC.Chemistry.scaled <- scale(VOC.Chemistry)
 # Fit RDA model using Treatment as the explanatory variable
 RDA.VOC <- rda(
   VOC.Chemistry.scaled ~ Treatment,
-  data = VOC
+  data = VOC.normalised
 )
 
 # Summarise constrained and unconstrained variation
@@ -103,12 +112,8 @@ anova(
   permutations = 999
 )
 
-# Additional RDA analysis
-MVA.anova(RDA.VOC)
-
 # Pairwise comparisons among treatments
-pairwise.factorfit(RDA.VOC, VOC$Treatment)
-
+pairwise.factorfit(RDA.VOC, VOC.normalised$Treatment)
 
 # ------------------------------------------------------------
 # 7. RDA treatment plot
@@ -127,7 +132,6 @@ MVA.plot(
 )
 
 dev.off()
-
 
 # ------------------------------------------------------------
 # 8. RDA biplot by VOC chemical class
