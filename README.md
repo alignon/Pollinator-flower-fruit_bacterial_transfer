@@ -24,6 +24,10 @@ R Script: R_script_.txt
 
 - Floral VOC Analysis
 
+Data:
+Floral VOC (filename: 2023_floral_voc_data.csv),
+Chemical class information for VOCs (filename: Chemical_class.2023.csv)
+
 R script: R_script_floral_voc_analysis.txt
 
 - Fruit Trait Analysis
